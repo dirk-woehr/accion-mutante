@@ -84,5 +84,19 @@ export const gigs = [
     "timeDoorsOpen": "19:00",
     "timeStart": "20:00",
     "description": ""
+  },
+  {
+    "title": "Accion Mutante JUZ Mannheim",
+    "image": "2026_12_19_JUZ_Mannheim.png",
+    "date": "2026-12-19",
+    "location": "JUZ Mannheim",
+    "timeDoorsOpen": "20:00",
+    "timeStart": "21:00",
+    "address": [
+      "Käthe-Kollwitz-Str. 2-4 ",
+      "68169 Mannheim"
+    ],
+    "description": "Accion Mutante (Crust since the 90s aus Stuttgart)\nCop an attitude (old d-beat worshippers aus Bawü)\nWastewater treatment center (young d-beat worshippers aus Tübingen)",
+    "link": "https://juz-mannheim.de/Veranstaltung/konzert-accion-mutante-crust-since-the-90s-aus-stuttgart-cop-an-attitude-old-d-beat-worshippers-aus-bawue-wastewater-treatment-center-young-d-beat-worshippers-aus-tuebingen/?instance_id=49690"
   }
 ];

@@ -180,6 +180,13 @@
   }
 }
 
+.description {
+  grid-area: description;
+  font-size: 1rem;
+  margin: 0;
+  white-space: pre-line;
+}
+
 @media (min-width: 768px) {
   #gigs {
     grid-template-columns: 1fr 1fr;
@@ -193,7 +200,7 @@
       "image address"
       "image date"
       "image time"
-      "image description";
+      "description description";
     grid-template-rows: repeat(5, min-content) 1fr;
     align-content: stretch;
     width: 38vw;

@@ -357,7 +357,7 @@
   <script>
     (() => {
       const $ = s => document.querySelector(s); const form = $('#gigForm'), select = $('#gigSelect'), addresses = $('#addresses'), status = $('#status'), preview = $('#preview');
-      let data = { gigs: [] }, current = 0, fileHandle = null, dirty = false, loading = false;
+      let data = { gigs: [] }, current = 0, dirty = false, loading = false;
       const blank = () => ({ title: '', image: '', date: '', location: '', timeDoorsOpen: '', timeStart: '', address: [''], description: '', link: '' });
       function setStatus(msg, error = false) { status.textContent = msg; status.classList.toggle('error', error) }
       function markDirty() { if (!loading) dirty = true }
@@ -377,12 +377,81 @@
       $('#remove').addEventListener('click', () => { if (!data.gigs.length) return; const name = data.gigs[current]?.title || 'diese Veranstaltung'; if (!confirm(`„${name}“ wirklich löschen?`)) return; data.gigs.splice(current, 1); current = Math.max(0, current - 1); dirty = true; renderSelect(); fillForm(data.gigs[current] || blank()); setStatus('Eintrag gelöscht. Änderung noch speichern.') });
       function validate(d) { if (!d || !Array.isArray(d.gigs)) throw Error('Die Datei muss „export const gigs = […]“ enthalten.'); for (const [i, g] of d.gigs.entries()) { for (const k of ['title', 'image', 'date', 'location', 'timeDoorsOpen', 'timeStart', 'description']) if (typeof g[k] !== 'string') throw Error(`Eintrag ${i + 1}: Feld „${k}“ ist ungültig.`); if (!Array.isArray(g.address) || !g.address.every(x => typeof x === 'string')) throw Error(`Eintrag ${i + 1}: Adresse ist ungültig.`) } }
       function parseGigModule(text) { const match = text.match(/^\s*export\s+const\s+gigs\s*=\s*(\[[\s\S]*\])\s*;?\s*$/); if (!match) throw Error('Erwartet wird eine Datei im Format: export const gigs = [...];'); return { gigs: JSON.parse(match[1]) } }
-      async function loadJsonText(text, handle = null) { const parsed = parseGigModule(text); validate(parsed); data = parsed; data.gigs.forEach(g => { if (!Array.isArray(g.address)) g.address = ['']; if (typeof g.description !== 'string') g.description = '' }); fileHandle = handle; current = Math.min(current, Math.max(0, data.gigs.length - 1)); dirty = false; renderSelect(); fillForm(data.gigs[current] || blank()); setStatus(`${data.gigs.length} Veranstaltung(en) geladen${handle ? ' – Datei ist zum Überschreiben verbunden' : '. Zum Speichern bitte „Datei öffnen“ wählen.'}`) }
+      async function loadJsonText(text) { 
+        const parsed = parseGigModule(text); 
+        validate(parsed);
+        data = parsed;
+        data.gigs.forEach(g => {
+          if (!Array.isArray(g.address)) g.address = [''];
+          if (typeof g.description !== 'string') g.description = '' });
+          current = Math.min(current, Math.max(0, data.gigs.length - 1));
+          dirty = false; renderSelect();
+          fillForm(data.gigs[current] || blank());
+          setStatus(`${data.gigs.length} Veranstaltung(en) geladen. Änderungen können heruntergeladen werden.`);
+        }
       async function initialLoad() { try { const module = await import('./data/gig_data.js?cache=' + Date.now()); const parsed = { gigs: module.gigs }; validate(parsed); data = parsed; data.gigs.forEach(g => { if (!Array.isArray(g.address)) g.address = ['']; if (typeof g.description !== 'string') g.description = '' }); current = 0; dirty = false; renderSelect(); fillForm(data.gigs[current] || blank()); setStatus(`${data.gigs.length} Veranstaltung(en) aus gig_data.js geladen. Zum Speichern bitte „Datei öffnen“ wählen.`) } catch (e) { data = { gigs: [blank()] }; current = 0; renderSelect(); fillForm(data.gigs[0]); setStatus('Datei nicht geladen. Prüfe, ob Live Server läuft und data/gig_data.js mit „export const gigs = […]“ existiert. ' + e.message, true) } }
-      $('#openFile').addEventListener('click', async () => { try { if (!window.showOpenFilePicker) throw Error('Direktes Speichern wird von diesem Browser nicht unterstützt. Bitte Chrome oder Edge verwenden.'); const [handle] = await showOpenFilePicker({ multiple: false, types: [{ description: 'Gig-Daten (JavaScript)', accept: { 'text/javascript': ['.js'] } }] }); await loadJsonText(await (await handle.getFile()).text(), handle) } catch (e) { if (e.name !== 'AbortError') setStatus('Datei konnte nicht geöffnet werden: ' + e.message, true) } });
-      $('#save').addEventListener('click', async () => { try { syncCurrent(); validate(data); if (!fileHandle) { if (!window.showSaveFilePicker) throw Error('Bitte Chrome oder Edge verwenden und zuerst „Datei öffnen“ wählen.'); fileHandle = await showSaveFilePicker({ suggestedName: 'gig_data.js', types: [{ description: 'JavaScript-Datei', accept: { 'text/javascript': ['.js'] } }] }) } if (fileHandle.queryPermission && await fileHandle.queryPermission({ mode: 'readwrite' }) !== 'granted') { if (await fileHandle.requestPermission({ mode: 'readwrite' }) !== 'granted') throw Error('Schreibberechtigung wurde nicht erteilt.') } const writable = await fileHandle.createWritable(); await writable.write('export const gigs = ' + JSON.stringify(data.gigs, null, 2) + ';\n'); await writable.close(); dirty = false; setStatus(`Erfolgreich gespeichert: ${fileHandle.name}`) } catch (e) { if (e.name !== 'AbortError') setStatus('Speichern fehlgeschlagen: ' + e.message, true) } });
+      
+      $('#openFile').addEventListener('click', async () => {
+          try {
+              const input = document.createElement('input');
+              input.type = 'file';
+              input.accept = '.js';
+
+              input.addEventListener('change', async () => {
+                  const file = input.files[0];
+                  if (!file) return;
+
+                  try {
+                      await loadJsonText(await file.text());
+                  } catch (e) {
+                      setStatus('Datei konnte nicht geöffnet werden: ' + e.message, true);
+                  }
+              });
+
+              input.click();
+          } catch (e) {
+              setStatus('Datei konnte nicht geöffnet werden: ' + e.message, true);
+          }
+      });
+      
+      $('#save').addEventListener('click', () => {
+        try {
+            syncCurrent();
+            validate(data);
+
+            const content =
+                'export const gigs = ' +
+                JSON.stringify(data.gigs, null, 2) +
+                ';\n';
+
+            downloadFile(content, 'gig_data.js');
+
+            dirty = false;
+            setStatus('Download gestartet: gig_data.js');
+        } catch (e) {
+            setStatus('Speichern fehlgeschlagen: ' + e.message, true);
+        }
+    });
+      
       initialLoad();
     })();
+
+    function downloadFile(content, filename, mimeType = 'text/javascript;charset=utf-8') {
+      const blob = new Blob([content], { type: mimeType });
+      const url = URL.createObjectURL(blob);
+
+      const link = document.createElement('a');
+      link.href = url;
+      link.download = filename;
+      link.style.display = 'none';
+
+      document.body.appendChild(link);
+      link.click();
+      document.body.removeChild(link);
+
+      // Blob-URL nach dem Download freigeben
+      setTimeout(() => URL.revokeObjectURL(url), 1000);
+    }
   </script>
 </body>
 
